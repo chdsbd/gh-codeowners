@@ -1,7 +1,7 @@
 // Checks the counter, which skips most rules for each path, against testing
 // every rule's regex against every file and directory.
 use gh_codeowners::counter::{Rule, Rules, count};
-use gh_codeowners::pattern::compile;
+use gh_codeowners::pattern::{Matcher, compile};
 use proptest::prelude::*;
 use proptest::sample::select;
 
@@ -90,6 +90,19 @@ fn count_naively(patterns: &[String], files: &[String]) -> Vec<(usize, bool)> {
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(3000))]
+
+    #[test]
+    fn wildcards_match_names_like_their_regexes(
+        pattern in "/?[ab.*?]{1,7}/?",
+        name in "[ab.]{1,9}/?",
+    ) {
+        let regex = compile(&pattern);
+        prop_assert_eq!(
+            Matcher::new(&pattern).is_match(name.as_bytes()),
+            regex.is_some_and(|regex| regex.is_match(name.as_bytes()))
+        );
+    }
+
 
     #[test]
     fn agrees_with_testing_every_rule(patterns in patterns(), files in files()) {

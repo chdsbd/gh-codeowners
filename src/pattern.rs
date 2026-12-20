@@ -331,14 +331,15 @@ pub enum Matcher {
         name: Vec<u8>,
         dir_only: bool,
     },
-    // A pattern whose wildcards are `*`s and `?`s, matched a segment at a
-    // time, like `/drivers/*/*acpi*` or `*_test?.py`.
+    // A pattern with wildcards but no escapes, matched a segment at a time,
+    // like `/drivers/*/*acpi*`, `*_test?.py` or `/src/**/test`.
     Glob {
         // The leading directories without wildcards, each with a trailing
         // slash. None for a pattern without a slash, which matches a name at
         // any depth.
         dir: Option<Vec<u8>>,
-        // The rest of the path, one glob per segment.
+        // The rest of the path, one glob per segment. `**` matches any number
+        // of segments, or at least one at the end.
         segments: Vec<Vec<u8>>,
         dir_only: bool,
         // Patterns ending in `/*` don't match directories.
@@ -351,7 +352,7 @@ pub enum Matcher {
 }
 
 /// The `Glob` matcher for `pattern`, if it has that shape: wildcards, but
-/// no escapes or `**` segments.
+/// no escapes.
 fn glob(pattern: &str) -> Option<Matcher> {
     if pattern.contains('\\') || !pattern.contains(['*', '?']) {
         return None;
@@ -359,10 +360,6 @@ fn glob(pattern: &str) -> Option<Matcher> {
     let trimmed = pattern.strip_suffix('/').unwrap_or(pattern);
     let trimmed = trimmed.strip_prefix('/').unwrap_or(trimmed);
     let segments: Vec<&str> = trimmed.split('/').collect();
-    // `**` alone is a recursive wildcard, not two `*`s.
-    if segments.contains(&"**") {
-        return None;
-    }
     let literal = segments
         .iter()
         .take_while(|segment| !segment.contains(['*', '?']))
@@ -385,10 +382,26 @@ fn glob(pattern: &str) -> Option<Matcher> {
 /// Whether `name`, one path segment, matches `glob`, where `*` matches any
 /// run of bytes and `?` one byte. A glob of only `*`s can't match an empty
 /// name.
-fn segment_match(glob: &[u8], name: &[u8]) -> bool {
+pub(crate) fn segment_match(glob: &[u8], name: &[u8]) -> bool {
     if glob.iter().all(|&c| c == b'*') {
         return !name.is_empty();
     }
+    // Check what follows the last `*` first. It's often an extension, which
+    // rules out most names.
+    let (glob, name) = match glob.iter().rposition(|&c| c == b'*') {
+        Some(star) => {
+            let (glob, end) = glob.split_at(star + 1);
+            let Some(split) = name.len().checked_sub(end.len()) else {
+                return false;
+            };
+            let (name, name_end) = name.split_at(split);
+            if !end.iter().zip(name_end).all(|(&g, &c)| g == b'?' || g == c) {
+                return false;
+            }
+            (glob, name)
+        }
+        None => (glob, name),
+    };
     let (mut g, mut n) = (0, 0);
     // After a mismatch, retry from the last `*`, letting it match one more
     // byte. Trying the shortest match for each `*` first finds a match if
@@ -406,15 +419,72 @@ fn segment_match(glob: &[u8], name: &[u8]) -> bool {
             }
             _ => match retry {
                 Some((star, start)) => {
-                    retry = Some((star, start + 1));
                     g = star + 1;
                     n = start + 1;
+                    // Skip to where the byte after the `*` is.
+                    if let Some(&next) = glob.get(g)
+                        && !matches!(next, b'*' | b'?')
+                    {
+                        match name[n..].iter().position(|&c| c == next) {
+                            Some(skip) => n += skip,
+                            None => return false,
+                        }
+                    }
+                    retry = Some((star, n));
                 }
                 None => return false,
             },
         }
     }
     glob[g..].iter().all(|&c| c == b'*')
+}
+
+/// Split `path` into its first segment and the rest, if there's more.
+fn split_first(path: &[u8]) -> (&[u8], Option<&[u8]>) {
+    match path.iter().position(|&c| c == b'/') {
+        Some(slash) => (&path[..slash], Some(&path[slash + 1..])),
+        None => (path, None),
+    }
+}
+
+/// Whether `path`, without a trailing slash, matches `globs`, one per segment.
+fn segments_match(globs: &[Vec<u8>], path: &[u8], is_dir: bool) -> bool {
+    let mut g = 0;
+    let mut rest = Some(path);
+    // After a mismatch, retry from the last `**`, letting it match one more
+    // segment, like `segment_match` does for `*`.
+    let mut retry: Option<(usize, &[u8])> = None;
+    loop {
+        match (globs.get(g), rest) {
+            (None, None) => return true,
+            (Some(glob), Some(path)) if glob == b"**" => {
+                g += 1;
+                if g == globs.len() {
+                    return is_dir || !path.is_empty();
+                }
+                retry = Some((g, path));
+                continue;
+            }
+            (Some(glob), Some(path)) => {
+                let (name, after) = split_first(path);
+                if segment_match(glob, name) {
+                    g += 1;
+                    rest = after;
+                    continue;
+                }
+            }
+            _ => {}
+        }
+        let Some((after_stars, path)) = retry else {
+            return false;
+        };
+        let Some(path) = split_first(path).1 else {
+            return false;
+        };
+        retry = Some((after_stars, path));
+        g = after_stars;
+        rest = Some(path);
+    }
 }
 
 impl Matcher {
@@ -492,13 +562,9 @@ impl Matcher {
                         &trimmed[slash.map_or(0, |i| i + 1)..]
                     }
                 };
-                let mut names = rest.split(|&c| c == b'/');
                 (is_dir || !dir_only)
                     && !(is_dir && *files_only)
-                    && segments
-                        .iter()
-                        .all(|glob| names.next().is_some_and(|name| segment_match(glob, name)))
-                    && names.next().is_none()
+                    && segments_match(segments, rest, is_dir)
             }
             Matcher::Regex { pattern, regex } => regex
                 .get_or_init(|| compile(pattern))
@@ -735,7 +801,17 @@ mod tests {
 
     #[test]
     fn globs_match_like_their_regexes() {
-        let paths: [&[u8]; 36] = [
+        let paths: [&[u8]; 46] = [
+            b"a/b/",
+            b"a/x/b",
+            b"a/x/y/b/",
+            b"a/b/x/b/y",
+            b"a/b/a/b",
+            b"a/a/b/c",
+            b"a/x/b/y/c",
+            b"x/a/b",
+            b"a/",
+            b"a/x//b",
             b"src",
             b"src/",
             b"src/a",
@@ -815,6 +891,30 @@ mod tests {
             "?.c",
             "??",
             "*a*ab",
+            "*a?",
+            "*.?",
+            "a*a",
+            "*acpi*.c",
+            "**",
+            "**/",
+            "/**",
+            "/**/",
+            "/src/**",
+            "/src/**/",
+            "/a/**/b",
+            "/a/**/b/",
+            "a/**/b/**",
+            "/a/**/b/**/c",
+            "/a/**/a/**/b",
+            "**/b",
+            "**/a/b",
+            "**/*",
+            "**/*/",
+            "/a/**/*",
+            "/a/**/**/b",
+            "/**/**",
+            "/*/**/b",
+            "/a/**/?",
         ] {
             let matcher = Matcher::new(pattern);
             assert!(matches!(matcher, Matcher::Glob { .. }), "{pattern}");
@@ -829,9 +929,7 @@ mod tests {
             }
         }
         // Other wildcards still use regexes.
-        for pattern in [
-            "/src/**", "/a/**/b", "**", "**/", "/\\#*", "/\\#?/*", "!a*", "!a?",
-        ] {
+        for pattern in ["/\\#*", "/\\#?/*", "/**/\\#", "!a*", "!a?"] {
             assert!(
                 matches!(Matcher::new(pattern), Matcher::Regex { .. }),
                 "{pattern}"
