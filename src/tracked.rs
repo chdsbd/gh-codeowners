@@ -5,17 +5,41 @@ use std::path::{Path, PathBuf};
 use crate::counter::{Counts, Rule, Rules, count};
 
 /// The files in a repository's git index, as `git ls-files` lists them.
-pub struct TrackedFiles(Vec<Vec<u8>>);
+#[derive(Default)]
+pub struct TrackedFiles {
+    // Every path, one after the other.
+    bytes: Vec<u8>,
+    // Where each path ends in `bytes`.
+    ends: Vec<usize>,
+}
 
 impl TrackedFiles {
     /// List the files in `root`'s git index.
     pub fn read(root: &Path) -> Result<TrackedFiles, String> {
-        read(root).map(TrackedFiles)
+        read(root)
+    }
+
+    fn push(&mut self, path: &[u8]) {
+        self.bytes.extend_from_slice(path);
+        self.ends.push(self.bytes.len());
+    }
+
+    fn last(&self) -> Option<&[u8]> {
+        let (&end, before) = self.ends.split_last()?;
+        Some(&self.bytes[before.last().copied().unwrap_or(0)..end])
     }
 
     /// Each file's path, grouped by directory, as `count` expects.
     pub fn paths(&self) -> Vec<&[u8]> {
-        self.0.iter().map(Vec::as_slice).collect()
+        let mut start = 0;
+        self.ends
+            .iter()
+            .map(|&end| {
+                let path = &self.bytes[start..end];
+                start = end;
+                path
+            })
+            .collect()
     }
 }
 
@@ -28,7 +52,7 @@ pub fn count_tracked_files(root: &Path, rules: &[Rule]) -> Result<Counts, String
 /// The files in the git index of the repository containing `root`, relative
 /// to `root`, like `git ls-files` run there lists them: each path once, even
 /// when conflicted, and files outside a sparse checkout too.
-fn read(root: &Path) -> Result<Vec<Vec<u8>>, String> {
+fn read(root: &Path) -> Result<TrackedFiles, String> {
     let error =
         |error: gix::Error| format!("Couldn't read git's index in {}: {error}", root.display());
     let repo = gix::discover_with_environment_overrides(root).map_err(error)?;
@@ -37,7 +61,7 @@ fn read(root: &Path) -> Result<Vec<Vec<u8>>, String> {
         .ok_or_else(|| format!("{} is in a bare repository", root.display()))?;
     let prefix = prefix(workdir, root)?;
     let index = repo.index_or_empty().map_err(error)?;
-    let mut paths = Vec::with_capacity(index.entries().len());
+    let mut files = TrackedFiles::default();
     for entry in index.entries() {
         let path = entry.path(&index);
         if !path.starts_with(&prefix) {
@@ -50,16 +74,13 @@ fn read(root: &Path) -> Result<Vec<Vec<u8>>, String> {
             if !path.ends_with(b"/") {
                 path.push(b'/');
             }
-            expand_tree(&repo, entry.id, &mut path, prefix.len(), &mut paths).map_err(error)?;
-        } else if paths
-            .last()
-            .is_none_or(|last: &Vec<u8>| last[..] != path[prefix.len()..])
-        {
+            expand_tree(&repo, entry.id, &mut path, prefix.len(), &mut files).map_err(error)?;
+        } else if files.last() != Some(&path[prefix.len()..]) {
             // Conflicted files have an entry per stage, next to each other.
-            paths.push(path[prefix.len()..].to_vec());
+            files.push(&path[prefix.len()..]);
         }
     }
-    Ok(paths)
+    Ok(files)
 }
 
 /// The path of git's index for the repository containing `root`. Worktrees
@@ -99,7 +120,7 @@ fn expand_tree(
     id: gix::ObjectId,
     dir: &mut Vec<u8>,
     strip: usize,
-    paths: &mut Vec<Vec<u8>>,
+    files: &mut TrackedFiles,
 ) -> Result<(), gix::Error> {
     let tree = repo.find_tree(id)?;
     let len = dir.len();
@@ -107,9 +128,9 @@ fn expand_tree(
         dir.extend_from_slice(entry.filename);
         if entry.mode.is_tree() {
             dir.push(b'/');
-            expand_tree(repo, entry.oid.to_owned(), dir, strip, paths)?;
+            expand_tree(repo, entry.oid.to_owned(), dir, strip, files)?;
         } else {
-            paths.push(dir[strip..].to_vec());
+            files.push(&dir[strip..]);
         }
         dir.truncate(len);
     }
