@@ -163,6 +163,11 @@ win\\path        @acme/windows
 /owners/three/   admin@localhost
 /owners/four/    @acme/ok not-an-owner
 
+# Only spaces and tabs separate words. This line ends with a no-break space,
+# which is part of the owner, so GitHub skips the line.
+# Other libraries: all but codeowners-rs give the files to the owner.
+/owners/six/     @acme/ok 
+
 # A user or team that doesn't exist, or can't access the repository,
 # doesn't make GitHub skip the line. The line still applies to its files,
 # but GitHub has no one to request a review from, so in practice they have

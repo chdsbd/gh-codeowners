@@ -4164,3 +4164,34 @@ a\[\[b\]\] @o | a[[b]] | 1
 a\]\]\[\[b @o | a]][[b | 1
 a\]b/c\[d @o | a]b/c[d | 1
 /a\[b/c\]d @o | a[b/c]d | 1
+# Whitespace other than spaces and tabs is part of a word, so GitHub rejects
+# these lines for an invalid owner. Recorded on 2026-12-20 from the errors API,
+# `GET /repos/{owner}/{repo}/codeowners/errors`.
+after-000b.md @chdsbd | after-000b.md | 0
+after-000c.md @chdsbd | after-000c.md | 0
+after-0085.md @chdsbd | after-0085.md | 0
+after-00a0.md @chdsbd  | after-00a0.md | 0
+after-1680.md @chdsbd  | after-1680.md | 0
+after-2000.md @chdsbd  | after-2000.md | 0
+after-2001.md @chdsbd  | after-2001.md | 0
+after-2002.md @chdsbd  | after-2002.md | 0
+after-2003.md @chdsbd  | after-2003.md | 0
+after-2004.md @chdsbd  | after-2004.md | 0
+after-2005.md @chdsbd  | after-2005.md | 0
+after-2006.md @chdsbd  | after-2006.md | 0
+after-2007.md @chdsbd  | after-2007.md | 0
+after-2008.md @chdsbd  | after-2008.md | 0
+after-2009.md @chdsbd  | after-2009.md | 0
+after-200a.md @chdsbd  | after-200a.md | 0
+after-2028.md @chdsbd  | after-2028.md | 0
+after-2029.md @chdsbd  | after-2029.md | 0
+after-202f.md @chdsbd  | after-202f.md | 0
+after-205f.md @chdsbd  | after-205f.md | 0
+after-3000.md @chdsbd　 | after-3000.md | 0
+after-001c.md @chdsbd | after-001c.md | 0
+after-001d.md @chdsbd | after-001d.md | 0
+after-001e.md @chdsbd | after-001e.md | 0
+after-001f.md @chdsbd | after-001f.md | 0
+after-180e.md @chdsbd᠎ | after-180e.md | 0
+after-200b.md @chdsbd​ | after-200b.md | 0
+after-feff.md @chdsbd﻿ | after-feff.md | 0
