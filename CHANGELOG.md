@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Only split lines on spaces and tabs, like GitHub. Other whitespace, like a no-break space, is part of a pattern or owner.
+
 ## 0.4.0 - 2026-11-10
 
 ### Added

@@ -114,11 +114,11 @@ fn split_words(line: &str, offset: usize) -> Vec<Word<'_>> {
     split_line(line, offset).0
 }
 
-/// Split on whitespace up to a comment, and return the words and the
-/// comment, from its `#` to the end of the line. Like on GitHub, an
-/// unescaped `#` starts a comment anywhere, even inside a pattern, and an
-/// escaped space is part of a pattern. `offset` is where `line` starts in
-/// the file.
+/// Split on spaces and tabs up to a comment, and return the words and the
+/// comment, from its `#` to the end of the line. Like on GitHub, other
+/// whitespace, like a no-break space, is part of a word, an unescaped `#`
+/// starts a comment anywhere, even inside a pattern, and an escaped space is
+/// part of a pattern. `offset` is where `line` starts in the file.
 pub(crate) fn split_line(line: &str, offset: usize) -> (Vec<Word<'_>>, Option<&str>) {
     let word = |range: Range<usize>| Word {
         text: &line[range.clone()],
@@ -132,7 +132,7 @@ pub(crate) fn split_line(line: &str, offset: usize) -> (Vec<Word<'_>>, Option<&s
         if c == '#' {
             end = i;
             break;
-        } else if c.is_whitespace() {
+        } else if matches!(c, ' ' | '\t') {
             if let Some(start) = start.take() {
                 words.push(word(start..i));
             }
@@ -150,6 +150,7 @@ pub(crate) fn split_line(line: &str, offset: usize) -> (Vec<Word<'_>>, Option<&s
 }
 
 /// Each line's number, pattern and owners, skipping blank lines and comments.
+/// Like GitHub, this skips lines whose first word is blank too.
 fn lines(text: &str) -> impl Iterator<Item = (usize, Word<'_>, Vec<Word<'_>>)> {
     let mut next_line = 0;
     text.split('\n')
@@ -159,7 +160,7 @@ fn lines(text: &str) -> impl Iterator<Item = (usize, Word<'_>, Vec<Word<'_>>)> {
             next_line += line.len() + 1;
             let mut words =
                 split_words(line.strip_suffix('\r').unwrap_or(line), offset).into_iter();
-            let pattern = words.next()?;
+            let pattern = words.next().filter(|word| !pattern::is_blank(word.text))?;
             Some((lineno, pattern, words.collect()))
         })
 }
@@ -268,6 +269,46 @@ mod tests {
     }
 
     #[test]
+    fn splits_words_on_only_spaces_and_tabs() {
+        // Recorded on 2026-12-20 from GitHub's
+        // `/repos/{owner}/{repo}/codeowners/errors`, by which lines it says
+        // have an invalid owner.
+        let patterns = |line: &str| -> Vec<String> {
+            parse_codeowners(line)
+                .into_iter()
+                .map(|rule| rule.pattern)
+                .collect()
+        };
+        for line in ["a.md @o", "a.md\t@o", "a.md @o \r", "a.md @o\r"] {
+            assert_eq!(patterns(line), ["a.md"], "{line:?}");
+        }
+        for c in "\u{b}\u{c}\r\u{1c}\u{1d}\u{1e}\u{1f}\u{85}\u{a0}\u{1680}\u{180e}\
+                  \u{2000}\u{2001}\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}\u{2007}\
+                  \u{2008}\u{2009}\u{200a}\u{200b}\u{2028}\u{2029}\u{202f}\u{205f}\
+                  \u{3000}\u{feff}"
+            .chars()
+        {
+            let word = format!("a.md{c}nope");
+            assert_eq!(patterns(&word), [word.as_str()], "{word:?}");
+            // `x` so that `\r` isn't at the end of the line.
+            let line = format!("a.md @o{c}x");
+            assert!(patterns(&line).is_empty(), "{line:?}");
+        }
+        assert!(patterns("a.md @o\r\r").is_empty());
+        assert_eq!(find_problems("\u{a0} nope").len(), 1);
+        // GitHub reports no problems for these, so it ignores the line.
+        for line in [
+            "\r nope",
+            "\u{b} nope",
+            "\u{c} nope",
+            "\r\u{b}\u{c} \ry nope",
+        ] {
+            assert!(patterns(line).is_empty(), "{line:?}");
+            assert!(find_problems(line).is_empty(), "{line:?}");
+        }
+    }
+
+    #[test]
     fn starts_comments_at_unescaped_hashes() {
         let rules = parse_codeowners("a#b @acme/x\n\\#c @acme/y\n");
         let summary: Vec<_> = rules
@@ -366,9 +407,10 @@ mod tests {
         assert_eq!(spanned("  [x]#y @a\n"), ["[x]"]);
         // A pattern with an escaped space that has a problem.
         assert_eq!(spanned("[a\\ b] @a\n"), ["[a\\ b]"]);
-        // After and inside non-ASCII text, including non-ASCII whitespace.
+        // After and inside non-ASCII text. Non-ASCII whitespace doesn't
+        // separate words.
         assert_eq!(spanned("# 日本語\n/日本語/ 文档\n"), ["文档"]);
-        assert_eq!(spanned("文档\u{3000}[語]\n"), ["[語]"]);
+        assert_eq!(spanned("文档\u{3000}[語]\n"), ["文档\u{3000}[語]"]);
         assert_eq!(spanned("[é\\é] @a\n"), ["[é\\é]"]);
         // Each line ending, with and without a final newline.
         assert_eq!(spanned("* @a\r\n\r\n[x] @a\r\n"), ["[x]"]);
