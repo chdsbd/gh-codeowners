@@ -140,22 +140,22 @@ Install [VS Code GitHub Code Owners](https://marketplace.visualstudio.com/items?
 
 How well gh-codeowners, and others match GitHub's behavior.
 
-Count speed is the time to check every file in getsentry/sentry. codeowners-rs uses several cores and gh-codeowners one, so codeowners-rs takes 10× the CPU time on a Mac and 1.9× on Linux.
+Count speed is the time to check every file in getsentry/sentry. codeowners-rs uses several cores and gh-codeowners one, so codeowners-rs takes 27× the CPU time on a Mac and 6× on Linux.
 
 | Library | Language | Agrees with GitHub | Count speed (Mac) | Count speed (Linux) |
 |---|---|---|---|---|
-| gh-codeowners (this repository) | Rust | 4185/4185 | 0.037 s | 0.057 s |
-| [codeowners-tool](https://github.com/jordonpeterson/codeowners-tool) | Go | 4049/4185 | 1.3 s (36× slower) | 1.7 s (30× slower) |
+| gh-codeowners (this repository) | Rust | 4185/4185 | 0.014 s | 0.018 s |
+| [codeowners-tool](https://github.com/jordonpeterson/codeowners-tool) | Go | 4049/4185 | 1.4 s (99× slower) | 1.7 s (92× slower) |
 | [sbdchd/codeowners](https://github.com/sbdchd/codeowners) | Python | 4039/4185 | — | — |
-| [codeowners-rs](https://crates.io/crates/codeowners-rs) | Rust | 4032/4185 | 0.054 s (1.5× slower) | 0.033 s (1.7× faster) |
-| [jjmschofield/github-codeowners](https://github.com/jjmschofield/github-codeowners) | Node | 4032/4185 | 14 s (370× slower) | 27 s (470× slower) |
-| [hmarr/codeowners](https://github.com/hmarr/codeowners) | Go | 4028/4185 | 0.379 s (10× slower) | 0.440 s (7.7× slower) |
-| [codeowners-deadzone](https://www.npmjs.com/package/codeowners-deadzone) | Node | 4020/4185 | 69 s (1,800× slower) | 120 s (2,100× slower) |
-| [snyk/github-codeowners](https://github.com/snyk/github-codeowners), via the [chdsbd/github-codeowners](https://github.com/chdsbd/github-codeowners) fork | Node | 4012/4185 | 12 s (330× slower) | 23 s (400× slower) |
+| [codeowners-rs](https://crates.io/crates/codeowners-rs) | Rust | 4032/4185 | 0.055 s (4.0× slower) | 0.034 s (1.9× slower) |
+| [jjmschofield/github-codeowners](https://github.com/jjmschofield/github-codeowners) | Node | 4032/4185 | 14 s (980× slower) | 25 s (1,400× slower) |
+| [hmarr/codeowners](https://github.com/hmarr/codeowners) | Go | 4028/4185 | 0.401 s (29× slower) | 0.430 s (24× slower) |
+| [codeowners-deadzone](https://www.npmjs.com/package/codeowners-deadzone) | Node | 4020/4185 | 70 s (5,000× slower) | 123 s (6,800× slower) |
+| [snyk/github-codeowners](https://github.com/snyk/github-codeowners), via the [chdsbd/github-codeowners](https://github.com/chdsbd/github-codeowners) fork | Node | 4012/4185 | 13 s (940× slower) | 25 s (1,400× slower) |
 | [softprops/codeowners](https://crates.io/crates/codeowners) | Rust | 3993/4185 | — | — |
-| [codeowners-audit](https://github.com/watson/codeowners-audit) | Node | 3991/4185 | 1.3 s (34× slower) | 2.5 s (44× slower) |
-| [codeowners-validator](https://github.com/mszostok/codeowners-validator) | Go | 3990/4185 | 0.823 s (22× slower) | 0.243 s (4.3× slower) |
-| [beaugunderson/codeowners](https://github.com/beaugunderson/codeowners) | Node | 3988/4185 | 0.343 s (9.2× slower) | 0.359 s (6.3× slower) |
+| [codeowners-audit](https://github.com/watson/codeowners-audit) | Node | 3991/4185 | 1.3 s (93× slower) | 2.6 s (140× slower) |
+| [codeowners-validator](https://github.com/mszostok/codeowners-validator) | Go | 3990/4185 | 0.810 s (58× slower) | 0.248 s (14× slower) |
+| [beaugunderson/codeowners](https://github.com/beaugunderson/codeowners) | Node | 3988/4185 | 0.356 s (26× slower) | 0.363 s (20× slower) |
 
 Where they differ:
 
