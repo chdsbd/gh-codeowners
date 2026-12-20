@@ -56,6 +56,7 @@ Users and teams that don't exist don't make a line invalid. The line still appli
 
 ### The CODEOWNERS file
 
+- **Whitespace:** only spaces and tabs separate words. Other whitespace, like a no-break space, is an ordinary character, so one between a pattern and its owner makes both a single pattern. A line can end with one carriage return. GitHub ignores a line whose first word is only carriage returns, vertical tabs or form feeds.
 - **Size:** GitHub ignores a CODEOWNERS file over 3 MiB (3,145,728 bytes), though its docs say 3 MB. gh-codeowners reports an error for one.
 - **Location:** GitHub uses the first CODEOWNERS file it finds, looking in this order:
   1. `.github/CODEOWNERS`

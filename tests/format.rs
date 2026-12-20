@@ -27,6 +27,7 @@ fn text() -> impl Strategy<Value = String> {
         "\t",
         "\r",
         "\u{a0}",
+        "\u{b}",
     ]);
     let line = prop::collection::vec(piece, 0..8).prop_map(|pieces| pieces.concat());
     prop::collection::vec(line, 0..8).prop_map(|lines| lines.join("\n"))

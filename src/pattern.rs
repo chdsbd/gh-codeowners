@@ -84,8 +84,15 @@ pub fn problem(pattern: &str) -> Option<Problem> {
     None
 }
 
+/// Whether `text` is only whitespace that GitHub ignores. Other whitespace,
+/// like a no-break space, can be a pattern.
+pub(crate) fn is_blank(text: &str) -> bool {
+    text.chars()
+        .all(|c| matches!(c, ' ' | '\t' | '\n' | '\x0b' | '\x0c' | '\r'))
+}
+
 pub fn can_match(pattern: &str) -> bool {
-    !(pattern.trim().is_empty() || pattern.starts_with('#'))
+    !(is_blank(pattern) || pattern.starts_with('#'))
         && problem(pattern).is_none_or(|p| !p.matches_nothing)
 }
 
