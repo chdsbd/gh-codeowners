@@ -142,20 +142,20 @@ How well gh-codeowners, and others match GitHub's behavior.
 
 Count speed is the time to check every file in getsentry/sentry.
 
-| Library | Language | Agrees with GitHub | Count speed |
-|---|---|---|---|
-| gh-codeowners (this repository) | Rust | 4185/4185 | 0.039 s |
-| [codeowners-tool](https://github.com/jordonpeterson/codeowners-tool) | Go | 4049/4185 | 1.4 s (36× slower) |
-| [sbdchd/codeowners](https://github.com/sbdchd/codeowners) | Python | 4039/4185 | — |
-| [codeowners-rs](https://crates.io/crates/codeowners-rs) | Rust | 4032/4185 | 0.059 s (1.5× slower) |
-| [jjmschofield/github-codeowners](https://github.com/jjmschofield/github-codeowners) | Node | 4032/4185 | 26 s (670× slower) |
-| [hmarr/codeowners](https://github.com/hmarr/codeowners) | Go | 4028/4185 | 0.495 s (13× slower) |
-| [codeowners-deadzone](https://www.npmjs.com/package/codeowners-deadzone) | Node | 4020/4185 | 97 s (2,500× slower) |
-| [snyk/github-codeowners](https://github.com/snyk/github-codeowners), via the [chdsbd/github-codeowners](https://github.com/chdsbd/github-codeowners) fork | Node | 4012/4185 | 30 s (770× slower) |
-| [softprops/codeowners](https://crates.io/crates/codeowners) | Rust | 3993/4185 | — |
-| [codeowners-audit](https://github.com/watson/codeowners-audit) | Node | 3991/4185 | 2.6 s (67× slower) |
-| [codeowners-validator](https://github.com/mszostok/codeowners-validator) | Go | 3990/4185 | 1.1 s (28× slower) |
-| [beaugunderson/codeowners](https://github.com/beaugunderson/codeowners) | Node | 3976/4185 | 26 s (670× slower) |
+| Library | Language | Agrees with GitHub | Count speed (Mac) | Count speed (Linux) |
+|---|---|---|---|---|
+| gh-codeowners (this repository) | Rust | 4185/4185 | 0.037 s | 0.051 s |
+| [codeowners-tool](https://github.com/jordonpeterson/codeowners-tool) | Go | 4049/4185 | 1.4 s (36× slower) | 1.6 s (31× slower) |
+| [sbdchd/codeowners](https://github.com/sbdchd/codeowners) | Python | 4039/4185 | — | — |
+| [codeowners-rs](https://crates.io/crates/codeowners-rs) | Rust | 4032/4185 | 0.055 s (1.5× slower) | 0.031 s (1.6× faster) |
+| [jjmschofield/github-codeowners](https://github.com/jjmschofield/github-codeowners) | Node | 4032/4185 | 14 s (380× slower) | 25 s (490× slower) |
+| [hmarr/codeowners](https://github.com/hmarr/codeowners) | Go | 4028/4185 | 0.387 s (10× slower) | 0.394 s (7.7× slower) |
+| [codeowners-deadzone](https://www.npmjs.com/package/codeowners-deadzone) | Node | 4020/4185 | 71 s (1,900× slower) | 113 s (2,200× slower) |
+| [snyk/github-codeowners](https://github.com/snyk/github-codeowners), via the [chdsbd/github-codeowners](https://github.com/chdsbd/github-codeowners) fork | Node | 4012/4185 | 14 s (370× slower) | 22 s (430× slower) |
+| [softprops/codeowners](https://crates.io/crates/codeowners) | Rust | 3993/4185 | — | — |
+| [codeowners-audit](https://github.com/watson/codeowners-audit) | Node | 3991/4185 | 1.3 s (34× slower) | 2.4 s (47× slower) |
+| [codeowners-validator](https://github.com/mszostok/codeowners-validator) | Go | 3990/4185 | 0.816 s (22× slower) | 0.238 s (4.7× slower) |
+| [beaugunderson/codeowners](https://github.com/beaugunderson/codeowners) | Node | 3988/4185 | 0.371 s (10× slower) | 0.353 s (6.9× slower) |
 
 Where they differ:
 
@@ -164,19 +164,19 @@ Where they differ:
 | `!secrets` owns files named `secrets`, not directories | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
 | `!important/notes.md` owns the file with the `!` | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ | ✓ | ✗ | ✓ | ✗ | ✓ | ✗ |
 | `?` matches one byte, not one character | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
-| `**/` and `/**/` own every file | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | ✗ | ✓ | ✓ | ✓ | ✗ |
-| `***` skips the line | ✓ | ✗ | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ | ✓ | ✗ | ✗ | ✓ |
+| `**/` and `/**/` own every file | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ |
+| `***` skips the line | ✓ | ✗ | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ | ✓ | ✗ | ✗ | ✗ |
 | `{a,b}` matches literally | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ |
 | Unescaped `[` or `]` skips the line | ✓ | ✗ | ✗ | ✗ | ✓ | ✗ | ✗ | ✗ | ✗ | ✓ | ✗ | ✗ |
-| `\[draft\]*` without a slash matches nothing | ✓ | ✗ | ✗ | ✗ | ✓ | ✗ | ✗ | ✗ | ✓ | ✗ | ✗ | ✓ |
+| `\[draft\]*` without a slash matches nothing | ✓ | ✗ | ✗ | ✗ | ✓ | ✗ | ✗ | ✗ | ✓ | ✗ | ✗ | ✗ |
 | Unpaired escaped brackets match nothing | ✓ | ✗ | ✗ | ✗ | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
 | Escaping anything but space, tab, `#`, `[`, `]` or `\` skips the line | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | ✗ | ✗ | ✗ |
-| `My\ Documents/` matches the space | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ | ✓ | ✗ | ✗ |
+| `My\ Documents/` matches the space | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ | ✓ | ✗ | ✓ |
 | `win\\path` matches a backslash | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✗ | ✓ | ✗ | ✗ | ✗ | ✓ |
 | Unescaped `#` starts a comment mid-pattern | ✓ | ✗ | ✓ | ✗ | ✗ | ✓ | ✓ | ✗ | ✗ | ✓ | ✗ | ✗ |
 | `\#notes` matches `#notes` | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ | ✓ | ✓ | ✗ | ✗ | ✗ | ✓ |
 | Only spaces and tabs separate words, not a no-break space | ✓ | ✗ | ✗ | ✓ | ✗ | ✗ | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ |
-| Patterns are case-sensitive | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ | ✓ | ✓ | ✗ |
+| Patterns are case-sensitive | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✗ | ✗ | ✓ | ✓ | ✓ |
 | Non-ASCII patterns like `日本語/` | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 
 
